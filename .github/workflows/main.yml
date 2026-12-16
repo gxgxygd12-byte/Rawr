@@ -8,7 +8,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: unzip -q bench-clone-fixed.zip
-      - run: sudo apt-get update && sudo apt-get install -y gcc-avr avr-libc
+      - run: sudo apt-get update && sudo apt-get install -y gcc-avr avr-libc arduino-core-avr
       - name: Tes server
         run: cd replica/server && npm ci && npm run typecheck && npm test
       - name: Tes app
@@ -39,6 +39,8 @@ jobs:
             -d '{"board":"uno","source":"void setup(){} void loop(){}"}' | grep '"hex"'
   apk:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -55,5 +57,17 @@ jobs:
           node -e "const f=require('./app.json');f.expo.android={package:'com.example.kedipin'};require('fs').writeFileSync('app.json',JSON.stringify(f))"
           npx expo prebuild -p android
           cd android && ./gradlew assembleRelease
+      - name: Cek APK
+        run: |
+          APK=$(ls replica/app/android/app/build/outputs/apk/release/*.apk | head -1)
+          ls -l "$APK"
+          unzip -tq "$APK"
+          BT=$ANDROID_HOME/build-tools/$(ls $ANDROID_HOME/build-tools | sort -V | tail -1)
+          $BT/apksigner verify --verbose "$APK"
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-${{ github.run_number }}
+          name: Kedipin APK #${{ github.run_number }}
+          files: replica/app/android/app/build/outputs/apk/release/*.apk
       - uses: actions/upload-artifact@v4
         with: { name: kedipin-apk, path: replica/app/android/app/build/outputs/apk/release/*.apk }
